@@ -1,0 +1,1671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bubbling Fluidization Bed Simulator</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- KaTeX for crisp mathematical equations -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+              900: '#134e4a',
+            },
+            navy: {
+              800: '#1e293b',
+              900: '#0f172a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Custom scrollbar & subtle range slider styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #e2e8f0;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 18px;
+      width: 18px;
+      border-radius: 50%;
+      background: #0d9488;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      margin-top: -6px;
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+      background: #0f766e;
+    }
+    input[type="range"]::-moz-range-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #e2e8f0;
+    }
+    input[type="range"]::-moz-range-thumb {
+      height: 18px;
+      width: 18px;
+      border-radius: 50%;
+      background: #0d9488;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    }
+    .katex {
+      font-size: 1.05em !important;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased selection:bg-brand-100 selection:text-brand-900">
+
+  <!-- Top Navigation Header -->
+  <header class="bg-navy-900 text-white border-b border-slate-800 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-brand-600/20 border border-brand-500/40 flex items-center justify-center shrink-0">
+          <!-- Column Icon SVG -->
+          <svg class="w-6 h-6 text-brand-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <rect x="6" y="3" width="12" height="18" rx="2" />
+            <line x1="6" y1="17" x2="18" y2="17" stroke-dasharray="2 2" />
+            <circle cx="10" cy="14" r="1" fill="currentColor" />
+            <circle cx="14" cy="11" r="1.5" fill="currentColor" />
+            <circle cx="11" cy="7" r="2" fill="currentColor" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Bubbling Fluidization Bed Simulator</h1>
+          </div>
+          <p class="text-xs text-slate-400">Interactive Bubble Growth, Rise Velocity & Bed Expansion Model</p>
+        </div>
+      </div>
+
+      <!-- Flow Regime Live Status Pill -->
+      <div class="flex items-center gap-2 self-start sm:self-auto">
+        <span id="regime-badge" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 transition-colors">
+          <span id="regime-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="regime-text">STABLE BUBBLING (Safe)</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Dedicated Operating Diagnostics & Resolution Banner -->
+    <section id="diagnostics-banner" class="rounded-2xl border-2 border-emerald-200 bg-white shadow-sm overflow-hidden transition-all duration-200">
+      <div class="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+        <!-- Left: Status Icon, Headline, Physical Explanation & Actionable Fixes -->
+        <div class="space-y-2.5 flex-1">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span id="diag-status-pill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300">
+              <span id="diag-status-dot" class="w-2 h-2 rounded-full bg-emerald-600"></span>
+              <span id="diag-status-label">Stable Bubbling Fluidization (Safe / Optimal)</span>
+            </span>
+            <span id="diag-onset-pill" class="hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-rose-100 text-rose-800 border border-rose-300">
+              Slugging Onset Height z_slug = 0.00 m
+            </span>
+          </div>
+
+          <p id="diag-main-explanation" class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            Max bubble diameter is <span class="font-mono font-semibold text-slate-900">24.0%</span> of the column diameter, safely below the <span class="font-mono font-semibold">60%</span> slugging threshold. Bubbles rise as dispersed spheres with healthy gas-solid contact.
+          </p>
+
+          <!-- Actionable Engineering Fixes (Visible during Slugging or Early Risk) -->
+          <div id="diag-fixes-container" class="hidden pt-1">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">How to Eliminate This Undesirable State:</div>
+            <div id="diag-fixes-list" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <!-- Resolution Confirmation Callout (Visible after resolving an undesirable state) -->
+          <div id="resolution-callout" class="hidden p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-xs text-emerald-900 flex items-start gap-2.5">
+            <svg class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <div class="space-y-0.5">
+              <div id="resolution-title" class="font-bold text-emerald-950">Problem Resolved!</div>
+              <div id="resolution-detail" class="text-emerald-800 leading-relaxed"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Bubble-to-Column Ratio Gauge (Db,max / Dt) & Recent State Changes -->
+        <div class="lg:w-96 shrink-0 bg-slate-50 rounded-xl border border-slate-200/90 p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-800">Bubble-to-Column Ratio (<span class="font-mono">D<sub>b,max</sub> / D<sub>t</sub></span>)</span>
+            <span id="gauge-value-text" class="text-sm font-bold font-mono text-emerald-700">24.0%</span>
+          </div>
+
+          <!-- Visual Threshold Gauge with 60% Red Marker -->
+          <div class="relative pt-1 pb-4">
+            <div class="h-3.5 w-full rounded-full overflow-hidden flex bg-slate-200 border border-slate-300/80">
+              <!-- Safe Zone: 0% to 50% (out of 100% scale) -->
+              <div class="h-full bg-emerald-400/85" style="width: 50%;" title="Safe Zone (< 50%)"></div>
+              <!-- Transition Warning Zone: 50% to 60% -->
+              <div class="h-full bg-amber-400/90" style="width: 10%;" title="Transition Zone (50% - 60%)"></div>
+              <!-- Slugging Danger Zone: 60% to 100% -->
+              <div class="h-full bg-rose-500/85" style="width: 40%;" title="Slugging Danger Zone (>= 60%)"></div>
+            </div>
+
+            <!-- 60% Slugging Threshold Marker -->
+            <div class="absolute top-0 bottom-2 flex flex-col items-center pointer-events-none" style="left: 60%; transform: translateX(-50%);">
+              <div class="w-0.5 h-5 bg-rose-900"></div>
+              <span class="mt-0.5 text-[10px] font-mono font-bold text-rose-700 whitespace-nowrap">60% Limit</span>
+            </div>
+
+            <!-- Live Gauge Needle -->
+            <div id="gauge-needle" class="absolute top-0.5 transition-all duration-75 pointer-events-none" style="left: 24%; transform: translateX(-50%);">
+              <div class="w-3.5 h-4.5 rounded-sm bg-slate-900 border-2 border-white shadow-md"></div>
+            </div>
+
+            <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-1">
+              <span>0% Safe</span>
+              <span class="pl-6">100%+ Slug</span>
+            </div>
+          </div>
+
+          <!-- Compact Recent State Changes Tracker -->
+          <div class="border-t border-slate-200 pt-2">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Recent State Transitions</span>
+              <button type="button" onclick="clearTransitionHistory()" class="text-[10px] text-slate-400 hover:text-slate-600">Clear</button>
+            </div>
+            <ul id="transition-history-list" class="space-y-1 text-[11px] text-slate-600 max-h-16 overflow-y-auto">
+              <li class="text-slate-400 italic">Adjust sliders or presets to track regime transitions...</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Preset Scenarios Bar -->
+    <section class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div>
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500">Quick Operating Presets</h2>
+        <p class="text-xs text-slate-400">Test safe bubbling, slugging onset, or sub-minimum fixed bed conditions</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="applyPreset('catalyst')" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-brand-50 text-slate-700 hover:text-brand-700 border border-slate-200 hover:border-brand-300 transition active:scale-[0.99]">
+          Fine Catalyst Bed (Safe)
+        </button>
+        <button type="button" onclick="applyPreset('sand')" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-brand-50 text-slate-700 hover:text-brand-700 border border-slate-200 hover:border-brand-300 transition active:scale-[0.99]">
+          Coarse Sand Column (Safe)
+        </button>
+        <button type="button" onclick="applyPreset('slugging')" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 transition active:scale-[0.99]">
+          Trigger Slugging Regime
+        </button>
+        <button type="button" onclick="applyPreset('fixed')" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition active:scale-[0.99]">
+          Sub-Minimum (Fixed Bed)
+        </button>
+      </div>
+    </section>
+
+    <!-- Top Grid: Controls + Live Column Visualizer + Key Metrics -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Column: Interactive Input Parameters (4 cols on lg) -->
+      <section class="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-5">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Operating Inputs</h2>
+            <p class="text-xs text-slate-500">Smooth 60fps controls for real-time diagnosis</p>
+          </div>
+          <button type="button" onclick="applyPreset('catalyst')" class="text-xs font-medium text-brand-600 hover:text-brand-700 underline underline-offset-2">
+            Reset
+          </button>
+        </div>
+
+        <!-- Parameter 1: Superficial Gas Velocity V_o -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="num-Vo" class="text-xs font-semibold text-slate-700">
+              Superficial Gas Velocity (<span class="font-mono text-brand-700">V̄<sub>o</sub></span>)
+            </label>
+            <div class="flex items-center gap-1">
+              <input id="num-Vo" type="number" step="0.001" min="0.005" max="1.50" value="0.25"
+                class="w-20 px-2 py-1 text-right font-mono text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <span class="text-xs font-mono text-slate-500 w-8">m/s</span>
+            </div>
+          </div>
+          <input id="range-Vo" type="range" step="0.001" min="0.01" max="1.00" value="0.25" class="w-full" />
+          <div class="flex justify-between text-[11px] text-slate-400 font-mono">
+            <span>0.01</span>
+            <span>0.50</span>
+            <span>1.00 m/s</span>
+          </div>
+        </div>
+
+        <!-- Parameter 2: Minimum Fluidization Velocity V_oMF -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="num-VoMF" class="text-xs font-semibold text-slate-700">
+              Min. Fluidization Velocity (<span class="font-mono text-brand-700">V̄<sub>oMF</sub></span>)
+            </label>
+            <div class="flex items-center gap-1">
+              <input id="num-VoMF" type="number" step="0.001" min="0.001" max="0.80" value="0.03"
+                class="w-20 px-2 py-1 text-right font-mono text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <span class="text-xs font-mono text-slate-500 w-8">m/s</span>
+            </div>
+          </div>
+          <input id="range-VoMF" type="range" step="0.001" min="0.005" max="0.40" value="0.03" class="w-full" />
+          <div class="flex justify-between text-[11px] text-slate-400 font-mono">
+            <span>0.005</span>
+            <span>0.20</span>
+            <span>0.40 m/s</span>
+          </div>
+        </div>
+
+        <!-- Parameter 3: Minimum Fluidization Bed Height L_MF -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="num-LMF" class="text-xs font-semibold text-slate-700">
+              Bed Height at Min. Fluidization (<span class="font-mono text-brand-700">L<sub>MF</sub></span>)
+            </label>
+            <div class="flex items-center gap-1">
+              <input id="num-LMF" type="number" step="0.01" min="0.10" max="10.0" value="1.20"
+                class="w-20 px-2 py-1 text-right font-mono text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <span class="text-xs font-mono text-slate-500 w-8">m</span>
+            </div>
+          </div>
+          <input id="range-LMF" type="range" step="0.01" min="0.20" max="5.00" value="1.20" class="w-full" />
+          <div class="flex justify-between text-[11px] text-slate-400 font-mono">
+            <span>0.20</span>
+            <span>2.50</span>
+            <span>5.00 m</span>
+          </div>
+        </div>
+
+        <!-- Parameter 4: Distributor Hole Density N -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="num-N" class="text-xs font-semibold text-slate-700">
+              Distributor Hole Density (<span class="font-mono text-brand-700">N</span>)
+            </label>
+            <div class="flex items-center gap-1">
+              <input id="num-N" type="number" step="1" min="10" max="20000" value="1200"
+                class="w-20 px-2 py-1 text-right font-mono text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <span class="text-xs font-mono text-slate-500 w-8">m<sup>-2</sup></span>
+            </div>
+          </div>
+          <input id="range-N" type="range" step="1" min="50" max="5000" value="1200" class="w-full" />
+          <div class="flex justify-between text-[11px] text-slate-400 font-mono">
+            <span>50</span>
+            <span>2500</span>
+            <span>5000 m<sup>-2</sup></span>
+          </div>
+        </div>
+
+        <!-- Parameter 5: Column Diameter D_t (Now with Smooth Slider + Number Input) -->
+        <div class="space-y-1.5 pt-2 border-t border-slate-100">
+          <div class="flex items-center justify-between gap-2">
+            <label for="num-Dt" class="text-xs font-semibold text-slate-700">
+              Column Diameter (<span class="font-mono text-brand-700">D<sub>t</sub></span>)
+            </label>
+            <div class="flex items-center gap-1">
+              <input id="num-Dt" type="number" step="0.005" min="0.05" max="5.0" value="0.50"
+                class="w-20 px-2 py-1 text-right font-mono text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <span class="text-xs font-mono text-slate-500 w-8">m</span>
+            </div>
+          </div>
+          <input id="range-Dt" type="range" step="0.005" min="0.10" max="2.50" value="0.50" class="w-full" />
+          <div class="flex justify-between text-[11px] text-slate-400 font-mono">
+            <span>0.10</span>
+            <span>1.25</span>
+            <span>2.50 m</span>
+          </div>
+        </div>
+
+        <!-- Parameter 6: Gravity g -->
+        <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+          <label for="num-g" class="text-xs font-semibold text-slate-700">
+            Gravitational Acceleration (<span class="font-mono text-brand-700">g</span>)
+          </label>
+          <div class="flex items-center gap-1">
+            <input id="num-g" type="number" step="0.01" min="0.1" max="50" value="9.81"
+              class="w-20 px-2 py-1 text-right font-mono text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <span class="text-xs font-mono text-slate-500 w-8">m/s²</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Middle Column: Live 2D Fluidized Bed Animation (4 cols on lg) -->
+      <section class="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex flex-col justify-between">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Live Column Simulation</h2>
+            <p class="text-xs text-slate-500">Visualizes bubble growth & slugging onset</p>
+          </div>
+          <button id="btn-toggle-anim" type="button" onclick="toggleAnimation()"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            Pause
+          </button>
+        </div>
+
+        <!-- Responsive Canvas Container -->
+        <div class="relative w-full bg-slate-900 rounded-xl overflow-hidden border border-slate-800 shadow-inner" style="height: 430px;">
+          <canvas id="bed-canvas" class="w-full h-full block"></canvas>
+        </div>
+
+        <!-- Canvas Legend -->
+        <div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+          <div class="flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded-full bg-sky-300/80 border border-sky-200 inline-block"></span>
+            <span>Bubbles (<span class="font-mono">D<sub>b</sub> &lt; 0.6 D<sub>t</sub></span>)</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-3 h-2 rounded-sm bg-rose-400/80 border border-rose-200 inline-block"></span>
+            <span>Slugs (<span class="font-mono">≥ 0.6 D<sub>t</sub></span>)</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-3 h-0.5 bg-emerald-400 inline-block"></span>
+            <span>Expanded <span class="font-mono">L</span></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Calculated Engineering Metrics (4 cols on lg) -->
+      <section class="lg:col-span-4 space-y-4">
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+          <div class="border-b border-slate-100 pb-3 mb-4">
+            <h2 class="text-base font-bold text-slate-900">Calculated Bed Performance</h2>
+            <p class="text-xs text-slate-500">Evaluated from two-phase fluidization balances</p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <!-- Metric 1: Expanded Bed Height L -->
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div class="text-[11px] font-medium text-slate-500">Expanded Bed Height (<span class="font-mono">L</span>)</div>
+              <div id="metric-L" class="mt-1 text-xl font-bold font-mono text-slate-900">1.224 m</div>
+              <div id="metric-dL" class="mt-0.5 text-[11px] font-mono text-brand-600">+0.224 m (+22.4%)</div>
+            </div>
+
+            <!-- Metric 2: Expansion Ratio L / L_MF -->
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div class="text-[11px] font-medium text-slate-500">Expansion Ratio (<span class="font-mono">L / L<sub>MF</sub></span>)</div>
+              <div id="metric-ratio" class="mt-1 text-xl font-bold font-mono text-slate-900">1.224</div>
+              <div class="mt-0.5 text-[11px] text-slate-400">Dimensionless</div>
+            </div>
+
+            <!-- Metric 3: Bubble Volume Fraction f_b -->
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div class="text-[11px] font-medium text-slate-500">Bubble Fraction (<span class="font-mono">f<sub>b</sub></span>)</div>
+              <div id="metric-fb" class="mt-1 text-xl font-bold font-mono text-brand-700">18.3 %</div>
+              <div id="metric-emulsion" class="mt-0.5 text-[11px] text-slate-400">Emulsion: 81.7 %</div>
+            </div>
+
+            <!-- Metric 4: Average Bubble Rise Velocity u_b,avg -->
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div class="text-[11px] font-medium text-slate-500">Avg. Bubble Velocity (<span class="font-mono">ū<sub>b</sub></span>)</div>
+              <div id="metric-ub" class="mt-1 text-xl font-bold font-mono text-slate-900">1.092 m/s</div>
+              <div id="metric-ub-top" class="mt-0.5 text-[11px] font-mono text-slate-500">Top: 1.341 m/s</div>
+            </div>
+
+            <!-- Metric 5: Bubble Diameter at Distributor & Top -->
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div class="text-[11px] font-medium text-slate-500">Top Bubble Dia. (<span class="font-mono">D<sub>b</sub>(L)</span>)</div>
+              <div id="metric-Db-top" class="mt-1 text-xl font-bold font-mono text-slate-900">0.364 m</div>
+              <div id="metric-Db-0" class="mt-0.5 text-[11px] font-mono text-slate-500">Base z=0: 0.088 m</div>
+            </div>
+
+            <!-- Metric 6: Slugging Ratio D_b(L) / D_t -->
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div class="text-[11px] font-medium text-slate-500">Diameter Ratio (<span class="font-mono">D<sub>b</sub>/D<sub>t</sub></span>)</div>
+              <div id="metric-slug" class="mt-1 text-xl font-bold font-mono text-slate-900">0.24</div>
+              <div id="metric-slug-note" class="mt-0.5 text-[11px] text-emerald-600 font-medium">Safe (&lt; 0.60 limit)</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mini Engineering Insight Card -->
+        <div class="bg-navy-900 text-slate-200 rounded-2xl p-4 border border-slate-800 shadow-sm space-y-2">
+          <div class="flex items-center gap-2 text-xs font-semibold text-brand-400 uppercase tracking-wider">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>Design Takeaway</span>
+          </div>
+          <p id="design-tip" class="text-xs text-slate-300 leading-relaxed">
+            Increasing distributor hole density <span class="font-mono text-white">N</span> reduces initial bubble size at <span class="font-mono text-white">z = 0</span>, improving gas-solid interfacial area and mass transfer efficiency in catalytic reactors.
+          </p>
+        </div>
+      </section>
+    </div>
+
+    <!-- Interactive Engineering Plots Section -->
+    <section class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Axial Profiles & Expansion Sensitivity Curves</h2>
+          <p class="text-xs text-slate-500">Dynamic plots showing bubble growth relative to the 60% slugging threshold</p>
+        </div>
+        <button type="button" onclick="exportCSV()"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-sm transition self-start sm:self-auto">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Export Profile CSV</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <!-- Chart 1: D_b vs z -->
+        <div class="bg-slate-50 rounded-xl border border-slate-200/70 p-3.5">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-bold text-slate-800">Bubble Diameter <span class="font-mono text-brand-700">D<sub>b</sub>(z)</span> vs. Height <span class="font-mono">z</span></h3>
+            <span class="text-[11px] font-mono text-rose-600 font-semibold">Limit: 0.6 D<sub>t</sub></span>
+          </div>
+          <div class="w-full h-52">
+            <canvas id="chart-Db" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 2: u_b vs z -->
+        <div class="bg-slate-50 rounded-xl border border-slate-200/70 p-3.5">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-bold text-slate-800">Bubble Rise Velocity <span class="font-mono text-sky-700">ū<sub>b</sub>(z)</span> vs. Height <span class="font-mono">z</span></h3>
+            <span class="text-[11px] font-mono text-slate-400">m/s vs. m</span>
+          </div>
+          <div class="w-full h-52">
+            <canvas id="chart-ub" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 3: Expansion Ratio & f_b vs Excess Velocity -->
+        <div class="bg-slate-50 rounded-xl border border-slate-200/70 p-3.5">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-bold text-slate-800">Expansion (<span class="font-mono text-indigo-700">L/L<sub>MF</sub></span>) & <span class="font-mono text-brand-700">f<sub>b</sub></span> vs. <span class="font-mono">V̄<sub>o</sub></span></h3>
+            <span class="text-[11px] font-mono text-slate-400">Sweep</span>
+          </div>
+          <div class="w-full h-52">
+            <canvas id="chart-sweep" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Governing Equations & Nomenclature Reference -->
+    <section class="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-sm space-y-5">
+      <div class="border-b border-slate-100 pb-3">
+        <h2 class="text-base font-bold text-slate-900">Governing Equations & Two-Phase Model</h2>
+        <p class="text-xs text-slate-500">Correlations and slugging criterion used in this simulation</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Eq 1 -->
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+          <div class="text-xs font-bold text-brand-700 uppercase tracking-wide">1. Bubble Diameter Growth</div>
+          <div class="py-2 overflow-x-auto text-slate-900">
+            $$D_b(z) = \frac{0.54}{g^{0.2}} \left(\bar{V}_o - \bar{V}_{oMF}\right)^{0.4} \left(z + 4 N^{-0.5}\right)^{0.8}$$
+          </div>
+          <p class="text-[11px] text-slate-500 leading-relaxed">
+            Predicts bubble coalescence and diameter growth along height $z$ above a distributor with $N$ holes/m².
+          </p>
+        </div>
+
+        <!-- Eq 2 -->
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+          <div class="text-xs font-bold text-brand-700 uppercase tracking-wide">2. Bubble Rise Velocity</div>
+          <div class="py-2 overflow-x-auto text-slate-900">
+            $$\bar{u}_b(z) = 0.71 \sqrt{g \, D_b(z)}$$
+          </div>
+          <p class="text-[11px] text-slate-500 leading-relaxed">
+            Davies-Taylor relation expressing local bubble rise velocity as a function of diameter $D_b(z)$.
+          </p>
+        </div>
+
+        <!-- Eq 3 -->
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+          <div class="text-xs font-bold text-brand-700 uppercase tracking-wide">3. Bed Expansion & Holdup</div>
+          <div class="py-2 overflow-x-auto text-slate-900">
+            $$\frac{L}{L_{MF}} = \frac{\bar{u}_{b,\text{avg}} - \bar{V}_{oMF}}{\bar{u}_{b,\text{avg}} - \bar{V}_o}, \quad f_b = 1 - \frac{L_{MF}}{L}$$
+          </div>
+          <p class="text-[11px] text-slate-500 leading-relaxed">
+            Derived from two-phase gas continuity and constant solids inventory across the bed.
+          </p>
+        </div>
+
+        <!-- Eq 4: Slugging Criterion -->
+        <div class="p-4 rounded-xl bg-rose-50/70 border border-rose-200/80 space-y-2">
+          <div class="text-xs font-bold text-rose-700 uppercase tracking-wide">4. Slugging Onset Criterion</div>
+          <div class="py-2 overflow-x-auto text-slate-900">
+            $$\frac{D_b(z)}{D_t} \ge 0.60 \implies z \ge z_{\text{slug}}$$
+          </div>
+          <p class="text-[11px] text-slate-600 leading-relaxed">
+            When bubble diameter reaches $60\%$ of column diameter $D_t$, wall-spanning slugs form and cause severe pressure fluctuations.
+          </p>
+        </div>
+      </div>
+
+      <!-- Nomenclature Table -->
+      <div class="overflow-x-auto border border-slate-200 rounded-xl">
+        <table class="min-w-full divide-y divide-slate-200 text-xs">
+          <thead class="bg-slate-100 text-slate-700 font-semibold">
+            <tr>
+              <th class="px-4 py-2.5 text-left">Symbol</th>
+              <th class="px-4 py-2.5 text-left">Parameter Description</th>
+              <th class="px-4 py-2.5 text-left">SI Units</th>
+              <th class="px-4 py-2.5 text-left">Physical Role</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 bg-white text-slate-600">
+            <tr>
+              <td class="px-4 py-2 font-mono font-semibold text-slate-900">V̄<sub>o</sub></td>
+              <td class="px-4 py-2">Superficial gas velocity (based on empty column cross-section)</td>
+              <td class="px-4 py-2 font-mono">m/s</td>
+              <td class="px-4 py-2">Total volumetric gas flux entering the bed</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono font-semibold text-slate-900">V̄<sub>oMF</sub></td>
+              <td class="px-4 py-2">Minimum fluidization superficial velocity</td>
+              <td class="px-4 py-2 font-mono">m/s</td>
+              <td class="px-4 py-2">Gas velocity passing through the dense emulsion phase</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono font-semibold text-slate-900">L<sub>MF</sub>, L</td>
+              <td class="px-4 py-2">Bed height at minimum fluidization and expanded bubbling height</td>
+              <td class="px-4 py-2 font-mono">m</td>
+              <td class="px-4 py-2">Measures vertical expansion caused by gas bubble holdup</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono font-semibold text-slate-900">N</td>
+              <td class="px-4 py-2">Number of distributor orifices per unit cross-sectional area</td>
+              <td class="px-4 py-2 font-mono">holes/m²</td>
+              <td class="px-4 py-2">Controls initial bubble size at the distributor plate (z = 0)</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2 font-mono font-semibold text-slate-900">f<sub>b</sub></td>
+              <td class="px-4 py-2">Volume fraction of the fluidized bed occupied by gas bubbles</td>
+              <td class="px-4 py-2 font-mono">dimensionless</td>
+              <td class="px-4 py-2">Determines voidage increase and gas bypass fraction</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center text-xs text-slate-400">
+    Bubbling Fluidization Bed Simulator • Interactive Engineering Tool
+  </footer>
+
+  <!-- Simulation Engine & Visualization Logic -->
+  <script>
+    /**
+     * Central Simulation State & Regime Transition Tracker
+     */
+    const state = {
+      Vo: 0.25,      // Superficial gas velocity (m/s)
+      VoMF: 0.03,    // Minimum fluidization velocity (m/s)
+      LMF: 1.20,     // Bed height at minimum fluidization (m)
+      N: 1200,       // Distributor hole density (holes/m^2)
+      Dt: 0.50,      // Column diameter (m)
+      g: 9.81,       // Gravitational acceleration (m/s^2)
+      animating: true,
+      results: null,
+      lastRegime: null,
+      lastSlugRatio: null,
+      resolutionMessage: null,
+      transitionHistory: []
+    };
+
+    /**
+     * Preset Engineering Scenarios
+     */
+    const presets = {
+      catalyst: { Vo: 0.25, VoMF: 0.03, LMF: 1.20, N: 1200, Dt: 0.50, g: 9.81 },
+      sand:     { Vo: 0.45, VoMF: 0.14, LMF: 0.80, N: 350,  Dt: 0.40, g: 9.81 },
+      slugging: { Vo: 0.55, VoMF: 0.04, LMF: 1.60, N: 120,  Dt: 0.25, g: 9.81 },
+      fixed:    { Vo: 0.04, VoMF: 0.08, LMF: 1.00, N: 500,  Dt: 0.30, g: 9.81 }
+    };
+
+    /**
+     * Bubble Diameter Correlation D_b(z)
+     */
+    function calcDb(z, Vo, VoMF, N, g) {
+      const excessV = Math.max(0, Vo - VoMF);
+      if (excessV <= 0) return 0;
+      const term1 = 0.54 / Math.pow(g, 0.2);
+      const term2 = Math.pow(excessV, 0.4);
+      const term3 = Math.pow(z + 4 * Math.pow(N, -0.5), 0.8);
+      return term1 * term2 * term3;
+    }
+
+    /**
+     * Analytical Slugging Onset Height z_slug where D_b(z) = 0.60 * D_t
+     */
+    function calcSluggingOnsetHeight(Vo, VoMF, N, Dt, g) {
+      const excessV = Vo - VoMF;
+      if (excessV <= 0) return null;
+      const targetDb = 0.60 * Dt;
+      const coeff = (0.54 / Math.pow(g, 0.2)) * Math.pow(excessV, 0.4);
+      const zPlusOffset = Math.pow(targetDb / coeff, 1.25); // 1 / 0.8 = 1.25
+      const zSlug = zPlusOffset - 4 * Math.pow(N, -0.5);
+      return Math.max(0, zSlug);
+    }
+
+    /**
+     * Bubble Rise Velocity Correlation u_b(z)
+     */
+    function calcUb(Db, g) {
+      if (Db <= 0) return 0;
+      return 0.71 * Math.sqrt(g * Db);
+    }
+
+    /**
+     * Solve Two-Phase Fluidization Model
+     */
+    function computeFluidization(params) {
+      const { Vo, VoMF, LMF, N, Dt, g } = params;
+
+      // Case 1: Sub-minimum fluidization (Fixed Bed)
+      if (Vo <= VoMF) {
+        const profile = [];
+        const steps = 30;
+        for (let i = 0; i <= steps; i++) {
+          const z = (LMF * i) / steps;
+          profile.push({ z, Db: 0, ub: 0 });
+        }
+        return {
+          regime: 'fixed',
+          L: LMF,
+          ratio: 1.0,
+          fb: 0,
+          Db0: 0,
+          DbTop: 0,
+          DbAvg: 0,
+          ubTop: 0,
+          ubAvg: 0,
+          slugRatio: 0,
+          zSlug: null,
+          profile
+        };
+      }
+
+      // Case 2: Bubbling Fluidization (Vo > VoMF)
+      let L = LMF * 1.2;
+      let ubAvg = 0.5;
+      let DbAvg = 0.1;
+      const numSamples = 50;
+
+      for (let iter = 0; iter < 25; iter++) {
+        let sumUb = 0;
+        let sumDb = 0;
+        for (let i = 0; i <= numSamples; i++) {
+          const z = (L * i) / numSamples;
+          const db = calcDb(z, Vo, VoMF, N, g);
+          const ub = calcUb(db, g);
+          const weight = (i === 0 || i === numSamples) ? 0.5 : 1.0;
+          sumDb += weight * db;
+          sumUb += weight * ub;
+        }
+        DbAvg = sumDb / numSamples;
+        ubAvg = sumUb / numSamples;
+
+        const effectiveUb = Math.max(ubAvg, Vo + 0.02);
+        const nextL = LMF * ((effectiveUb - VoMF) / (effectiveUb - Vo));
+        if (Math.abs(nextL - L) < 1e-5) {
+          L = nextL;
+          break;
+        }
+        L = 0.7 * nextL + 0.3 * L;
+      }
+
+      const ratio = L / LMF;
+      const fb = Math.max(0, Math.min(0.95, 1 - (LMF / L)));
+      const Db0 = calcDb(0, Vo, VoMF, N, g);
+      const DbTop = calcDb(L, Vo, VoMF, N, g);
+      const ubTop = calcUb(DbTop, g);
+      const slugRatio = DbTop / Dt;
+
+      const profile = [];
+      const steps = 40;
+      for (let i = 0; i <= steps; i++) {
+        const z = (L * i) / steps;
+        const Db = calcDb(z, Vo, VoMF, N, g);
+        const ub = calcUb(Db, g);
+        profile.push({ z, Db, ub });
+      }
+
+      // Classify Regime:
+      // 'slugging': DbTop >= 0.60 * Dt
+      // 'warning':  0.50 * Dt <= DbTop < 0.60 * Dt
+      // 'bubbling': DbTop < 0.50 * Dt
+      let regime = 'bubbling';
+      let zSlug = null;
+      if (slugRatio >= 0.60) {
+        regime = 'slugging';
+        zSlug = calcSluggingOnsetHeight(Vo, VoMF, N, Dt, g);
+      } else if (slugRatio >= 0.50) {
+        regime = 'warning';
+      }
+
+      return {
+        regime,
+        L,
+        ratio,
+        fb,
+        Db0,
+        DbTop,
+        DbAvg,
+        ubTop,
+        ubAvg,
+        slugRatio,
+        zSlug,
+        profile
+      };
+    }
+
+    /**
+     * Format Regime Human Label
+     */
+    function regimeDisplayName(regime) {
+      switch (regime) {
+        case 'slugging': return 'Slugging Regime';
+        case 'warning':  return 'Early Slugging Risk';
+        case 'fixed':    return 'Fixed Bed';
+        default:         return 'Stable Bubbling';
+      }
+    }
+
+    /**
+     * Track Regime Transitions & Resolution Events
+     */
+    function trackRegimeTransition(res) {
+      const prev = state.lastRegime;
+      const curr = res.regime;
+
+      if (prev && prev !== curr) {
+        const prevPct = ((state.lastSlugRatio || 0) * 100).toFixed(1);
+        const currPct = (res.slugRatio * 100).toFixed(1);
+        const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+        // Check if an undesirable state was resolved into Stable Bubbling
+        if ((prev === 'slugging' || prev === 'warning' || prev === 'fixed') && curr === 'bubbling') {
+          if (prev === 'fixed') {
+            state.resolutionMessage = {
+              title: 'Fluidization Initiated — Fixed Bed Resolved!',
+              detail: `Superficial velocity V̄o (${state.Vo.toFixed(3)} m/s) now exceeds V̄oMF (${state.VoMF.toFixed(3)} m/s), establishing stable bubbling with Db,max/Dt = ${currPct}%.`
+            };
+          } else {
+            state.resolutionMessage = {
+              title: 'Slugging Resolved — Returned to Stable Bubbling!',
+              detail: `Bubble-to-column ratio dropped from ${prevPct}% to ${currPct}%, safely below the 60.0% slugging limit. Wall-spanning slugs have been eliminated.`
+            };
+          }
+        } else if (curr === 'slugging' || curr === 'fixed') {
+          // Clear previous resolution banner when entering an undesirable state
+          state.resolutionMessage = null;
+        }
+
+        // Log transition entry
+        state.transitionHistory.unshift({
+          time: nowStr,
+          from: regimeDisplayName(prev),
+          to: regimeDisplayName(curr),
+          toRegime: curr,
+          pct: currPct
+        });
+        if (state.transitionHistory.length > 5) {
+          state.transitionHistory.length = 5;
+        }
+        renderTransitionHistory();
+      }
+
+      state.lastRegime = curr;
+      state.lastSlugRatio = res.slugRatio;
+    }
+
+    function renderTransitionHistory() {
+      const listEl = document.getElementById('transition-history-list');
+      if (state.transitionHistory.length === 0) {
+        listEl.innerHTML = '<li class="text-slate-400 italic">Adjust sliders or presets to track regime transitions...</li>';
+        return;
+      }
+      listEl.innerHTML = state.transitionHistory.map((item) => {
+        const badgeColor = item.toRegime === 'slugging'
+          ? 'text-rose-700 font-semibold'
+          : item.toRegime === 'bubbling'
+            ? 'text-emerald-700 font-semibold'
+            : item.toRegime === 'warning'
+              ? 'text-amber-700 font-semibold'
+              : 'text-slate-700 font-semibold';
+        return `<li class="flex items-center justify-between gap-2">
+          <span>${item.from} → <span class="${badgeColor}">${item.to}</span> (${item.pct}%)</span>
+          <span class="font-mono text-[10px] text-slate-400">${item.time}</span>
+        </li>`;
+      }).join('');
+    }
+
+    function clearTransitionHistory() {
+      state.transitionHistory = [];
+      state.resolutionMessage = null;
+      renderTransitionHistory();
+      updateSimulation();
+    }
+
+    /**
+     * Update Slider Progress Fill Visual
+     */
+    function updateSliderFill(rangeEl) {
+      const min = parseFloat(rangeEl.min) || 0;
+      const max = parseFloat(rangeEl.max) || 100;
+      const val = parseFloat(rangeEl.value) || 0;
+      const pct = Math.max(0, Math.min(100, ((val - min) / (max - min)) * 100));
+      rangeEl.style.background = `linear-gradient(to right, #0d9488 0%, #0d9488 ${pct}%, #e2e8f0 ${pct}%, #e2e8f0 100%)`;
+      rangeEl.style.borderRadius = '999px';
+      rangeEl.style.height = '6px';
+    }
+
+    /**
+     * Schedule Chart Redraws Smoothly via requestAnimationFrame
+     */
+    let chartRafPending = false;
+    function scheduleChartRender() {
+      if (chartRafPending) return;
+      chartRafPending = true;
+      requestAnimationFrame(() => {
+        chartRafPending = false;
+        drawAllCharts();
+      });
+    }
+
+    /**
+     * Update UI Cards, Diagnostics Banner, Gauge, and Charts
+     */
+    function updateSimulation() {
+      const res = computeFluidization(state);
+      state.results = res;
+      trackRegimeTransition(res);
+
+      // 1. Update Metric Cards
+      document.getElementById('metric-L').textContent = `${res.L.toFixed(3)} m`;
+      const dL = res.L - state.LMF;
+      const pct = ((res.ratio - 1) * 100).toFixed(1);
+      document.getElementById('metric-dL').textContent = `${dL >= 0 ? '+' : ''}${dL.toFixed(3)} m (${dL >= 0 ? '+' : ''}${pct}%)`;
+
+      document.getElementById('metric-ratio').textContent = res.ratio.toFixed(3);
+      document.getElementById('metric-fb').textContent = `${(res.fb * 100).toFixed(1)} %`;
+      document.getElementById('metric-emulsion').textContent = `Emulsion: ${((1 - res.fb) * 100).toFixed(1)} %`;
+
+      document.getElementById('metric-ub').textContent = `${res.ubAvg.toFixed(3)} m/s`;
+      document.getElementById('metric-ub-top').textContent = `Top: ${res.ubTop.toFixed(3)} m/s`;
+
+      document.getElementById('metric-Db-top').textContent = `${res.DbTop.toFixed(3)} m`;
+      document.getElementById('metric-Db-0').textContent = `Base z=0: ${res.Db0.toFixed(3)} m`;
+
+      document.getElementById('metric-slug').textContent = res.slugRatio.toFixed(2);
+      const slugNote = document.getElementById('metric-slug-note');
+      if (res.regime === 'slugging') {
+        slugNote.textContent = 'Exceeds 0.60 limit!';
+        slugNote.className = 'mt-0.5 text-[11px] text-rose-600 font-semibold';
+      } else if (res.regime === 'warning') {
+        slugNote.textContent = 'Near 0.60 limit (50-60%)';
+        slugNote.className = 'mt-0.5 text-[11px] text-amber-600 font-semibold';
+      } else if (res.regime === 'fixed') {
+        slugNote.textContent = 'No bubbles present';
+        slugNote.className = 'mt-0.5 text-[11px] text-slate-400';
+      } else {
+        slugNote.textContent = 'Safe (< 0.60 limit)';
+        slugNote.className = 'mt-0.5 text-[11px] text-emerald-600 font-medium';
+      }
+
+      // 2. Update Ratio Gauge (Clamped visually to 0% - 100% bar)
+      const ratioPct = res.slugRatio * 100;
+      const needleLeft = Math.max(0, Math.min(100, ratioPct));
+      document.getElementById('gauge-needle').style.left = `${needleLeft}%`;
+      const gaugeTextEl = document.getElementById('gauge-value-text');
+      gaugeTextEl.textContent = `${ratioPct.toFixed(1)}%`;
+
+      if (res.regime === 'slugging') {
+        gaugeTextEl.className = 'text-sm font-bold font-mono text-rose-700';
+      } else if (res.regime === 'warning') {
+        gaugeTextEl.className = 'text-sm font-bold font-mono text-amber-700';
+      } else if (res.regime === 'fixed') {
+        gaugeTextEl.className = 'text-sm font-bold font-mono text-slate-500';
+      } else {
+        gaugeTextEl.className = 'text-sm font-bold font-mono text-emerald-700';
+      }
+
+      // 3. Update Dedicated Operating Diagnostics & Resolution Banner + Header Pill
+      const banner = document.getElementById('diagnostics-banner');
+      const statusPill = document.getElementById('diag-status-pill');
+      const statusDot = document.getElementById('diag-status-dot');
+      const statusLabel = document.getElementById('diag-status-label');
+      const onsetPill = document.getElementById('diag-onset-pill');
+      const mainExp = document.getElementById('diag-main-explanation');
+      const fixesContainer = document.getElementById('diag-fixes-container');
+      const fixesList = document.getElementById('diag-fixes-list');
+      const resCallout = document.getElementById('resolution-callout');
+      const resTitle = document.getElementById('resolution-title');
+      const resDetail = document.getElementById('resolution-detail');
+
+      const headerBadge = document.getElementById('regime-badge');
+      const headerDot = document.getElementById('regime-dot');
+      const headerText = document.getElementById('regime-text');
+      const tip = document.getElementById('design-tip');
+
+      const minSafeDt = (res.DbTop / 0.60).toFixed(2);
+
+      if (res.regime === 'slugging') {
+        banner.className = 'rounded-2xl border-2 border-rose-400 bg-rose-50/40 shadow-sm overflow-hidden transition-all duration-200';
+        statusPill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-rose-100 text-rose-900 border border-rose-300';
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-600 animate-ping';
+        statusLabel.textContent = 'Slugging Regime Detected (Db,max ≥ 0.60 Dt)';
+
+        onsetPill.classList.remove('hidden');
+        onsetPill.textContent = `Slugging Onset Height z_slug = ${res.zSlug.toFixed(2)} m (above distributor)`;
+
+        mainExp.innerHTML = `Top bubble diameter (<span class="font-mono font-bold text-rose-900">${res.DbTop.toFixed(3)} m</span>) reaches <span class="font-mono font-bold text-rose-900">${ratioPct.toFixed(1)}%</span> of column diameter <span class="font-mono font-semibold">D<sub>t</sub> = ${state.Dt.toFixed(2)} m</span>. Above <span class="font-mono font-semibold">z = ${res.zSlug.toFixed(2)} m</span>, bubbles span the column wall as solid-lifting slugs, causing severe pressure fluctuations and gas bypassing.`;
+
+        fixesContainer.classList.remove('hidden');
+        fixesList.innerHTML = `
+          <span class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-rose-200 text-rose-900">1. Increase <span class="font-mono font-bold">D<sub>t</sub> &gt; ${minSafeDt} m</span></span>
+          <span class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-rose-200 text-rose-900">2. Increase distributor holes <span class="font-mono font-bold">N</span></span>
+          <span class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-rose-200 text-rose-900">3. Reduce gas velocity <span class="font-mono font-bold">V̄<sub>o</sub></span></span>
+          <span class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-rose-200 text-rose-900">4. Reduce bed height <span class="font-mono font-bold">L<sub>MF</sub></span></span>
+        `;
+
+        headerBadge.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-rose-500/20 text-rose-200 border border-rose-500/40';
+        headerDot.className = 'w-2 h-2 rounded-full bg-rose-400 animate-ping';
+        headerText.textContent = `SLUGGING DETECTED (${ratioPct.toFixed(0)}% Dt)`;
+
+        tip.innerHTML = `Action required: Drag <span class="font-mono text-white">D<sub>t</sub></span> above <span class="font-mono text-white">${minSafeDt} m</span> or reduce <span class="font-mono text-white">V̄<sub>o</sub></span> until the needle drops below the <span class="font-mono text-white">60%</span> red threshold.`;
+
+      } else if (res.regime === 'warning') {
+        banner.className = 'rounded-2xl border-2 border-amber-300 bg-amber-50/40 shadow-sm overflow-hidden transition-all duration-200';
+        statusPill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300';
+        statusDot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+        statusLabel.textContent = 'Early Slugging Risk / Transition (50% – 60% Dt)';
+
+        onsetPill.classList.add('hidden');
+        mainExp.innerHTML = `Max bubble diameter (<span class="font-mono font-bold text-amber-900">${res.DbTop.toFixed(3)} m</span>) is <span class="font-mono font-bold text-amber-900">${ratioPct.toFixed(1)}%</span> of column diameter <span class="font-mono font-semibold">D<sub>t</sub></span>. Bubbles are approaching the <span class="font-mono font-semibold">60%</span> wall-slugging limit.`;
+
+        fixesContainer.classList.remove('hidden');
+        fixesList.innerHTML = `
+          <span class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-amber-200 text-amber-900">Increase <span class="font-mono font-bold">N</span> for smaller initial bubbles</span>
+          <span class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-amber-200 text-amber-900">Slightly lower <span class="font-mono font-bold">V̄<sub>o</sub></span> or widen <span class="font-mono font-bold">D<sub>t</sub></span></span>
+        `;
+
+        headerBadge.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-200 border border-amber-500/40';
+        headerDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+        headerText.textContent = `EARLY SLUGGING RISK (${ratioPct.toFixed(0)}% Dt)`;
+
+        tip.innerHTML = `You are in the transition buffer (<span class="font-mono text-white">50–60%</span>). Increasing <span class="font-mono text-white">N</span> or widening <span class="font-mono text-white">D<sub>t</sub></span> will provide a safer operating margin.`;
+
+      } else if (res.regime === 'fixed') {
+        banner.className = 'rounded-2xl border-2 border-sky-200 bg-sky-50/40 shadow-sm overflow-hidden transition-all duration-200';
+        statusPill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-sky-100 text-sky-900 border border-sky-300';
+        statusDot.className = 'w-2 h-2 rounded-full bg-sky-600';
+        statusLabel.textContent = 'Fixed Bed / Not Fluidized (V̄o ≤ V̄oMF)';
+
+        onsetPill.classList.add('hidden');
+        mainExp.innerHTML = `Superficial gas velocity (<span class="font-mono font-bold text-slate-900">${state.Vo.toFixed(3)} m/s</span>) is at or below minimum fluidization velocity (<span class="font-mono font-bold text-slate-900">${state.VoMF.toFixed(3)} m/s</span>). Gas percolates through stationary solids without forming bubbles.`;
+
+        fixesContainer.classList.remove('hidden');
+        fixesList.innerHTML = `
+          <span class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-sky-200 text-sky-900">Increase gas velocity <span class="font-mono font-bold">V̄<sub>o</sub> &gt; ${state.VoMF.toFixed(3)} m/s</span> to initiate fluidization</span>
+        `;
+
+        headerBadge.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-sky-500/20 text-sky-200 border border-sky-500/40';
+        headerDot.className = 'w-2 h-2 rounded-full bg-sky-400';
+        headerText.textContent = 'FIXED BED (Not Fluidized)';
+
+        tip.innerHTML = `Raise <span class="font-mono text-white">V̄<sub>o</sub></span> above <span class="font-mono text-white">${state.VoMF.toFixed(3)} m/s</span> to suspend the solid particles and enter the bubbling fluidization regime.`;
+
+      } else {
+        // STABLE BUBBLING (Safe / Optimal)
+        banner.className = 'rounded-2xl border-2 border-emerald-200 bg-white shadow-sm overflow-hidden transition-all duration-200';
+        statusPill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300';
+        statusDot.className = 'w-2 h-2 rounded-full bg-emerald-600';
+        statusLabel.textContent = 'Stable Bubbling Fluidization (Safe / Optimal)';
+
+        onsetPill.classList.add('hidden');
+        fixesContainer.classList.add('hidden');
+        mainExp.innerHTML = `Max bubble diameter (<span class="font-mono font-semibold text-slate-900">${res.DbTop.toFixed(3)} m</span>) is <span class="font-mono font-bold text-emerald-700">${ratioPct.toFixed(1)}%</span> of column diameter <span class="font-mono font-semibold">D<sub>t</sub></span>, well below the <span class="font-mono font-semibold">60%</span> slugging threshold. Bubbles rise smoothly with strong gas-solid contact.`;
+
+        headerBadge.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        headerDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        headerText.textContent = `STABLE BUBBLING (${ratioPct.toFixed(0)}% Dt • Safe)`;
+
+        tip.innerHTML = `Higher distributor hole density <span class="font-mono text-white">N = ${state.N} m⁻²</span> yields finer initial bubbles, boosting gas-solid contact efficiency across the <span class="font-mono text-white">${res.L.toFixed(2)} m</span> expanded bed.`;
+      }
+
+      // Show or Hide Resolution Confirmation Callout
+      if (state.resolutionMessage && res.regime === 'bubbling') {
+        resCallout.classList.remove('hidden');
+        resTitle.textContent = state.resolutionMessage.title;
+        resDetail.textContent = state.resolutionMessage.detail;
+      } else {
+        resCallout.classList.add('hidden');
+      }
+
+      syncBubblesWithState();
+      scheduleChartRender();
+    }
+
+    /**
+     * Live 2D Fluidized Bed Canvas Animation (Includes Slugging Onset Line & Wall-Spanning Slugs)
+     */
+    const bedCanvas = document.getElementById('bed-canvas');
+    const bedCtx = bedCanvas.getContext('2d');
+    let bubbles = [];
+    let solidParticles = [];
+    let lastTimestamp = 0;
+
+    function initVisualParticles() {
+      solidParticles = [];
+      for (let i = 0; i < 160; i++) {
+        solidParticles.push({
+          rx: Math.random(),
+          ry: Math.random(),
+          r: 1.2 + Math.random() * 1.4,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+      bubbles = [];
+      for (let i = 0; i < 24; i++) {
+        bubbles.push({
+          zNorm: Math.random(),
+          xNorm: 0.15 + Math.random() * 0.70,
+          wobblePhase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    function syncBubblesWithState() {
+      if (!state.results) return;
+      const targetCount = state.results.regime === 'fixed'
+        ? 0
+        : Math.min(42, Math.max(8, Math.round(12 + state.results.fb * 75)));
+
+      while (bubbles.length < targetCount) {
+        bubbles.push({
+          zNorm: Math.random() * 0.2,
+          xNorm: 0.15 + Math.random() * 0.70,
+          wobblePhase: Math.random() * Math.PI * 2
+        });
+      }
+      if (bubbles.length > targetCount) {
+        bubbles.length = targetCount;
+      }
+    }
+
+    function resizeCanvasDPI(canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { width: rect.width, height: rect.height };
+    }
+
+    function renderBedFrame(timestamp) {
+      const dt = lastTimestamp ? Math.min(0.05, (timestamp - lastTimestamp) / 1000) : 0.016;
+      lastTimestamp = timestamp;
+
+      const { width: W, height: H } = resizeCanvasDPI(bedCanvas);
+      const res = state.results;
+      if (!res) {
+        requestAnimationFrame(renderBedFrame);
+        return;
+      }
+
+      bedCtx.clearRect(0, 0, W, H);
+
+      const padTop = 28;
+      const padBottom = 42;
+      const colWidth = Math.min(W * 0.54, 200);
+      const colLeft = (W - colWidth) / 2;
+      const colRight = colLeft + colWidth;
+      const colBottom = H - padBottom;
+      const colTop = padTop;
+      const colHeight = colBottom - colTop;
+
+      const maxDisplayHeight = Math.max(res.L * 1.28, state.LMF * 1.45, 0.5);
+      const pxPerMeter = colHeight / maxDisplayHeight;
+      const bedPxHeight = Math.min(colHeight - 10, res.L * pxPerMeter);
+      const lmfPxHeight = Math.min(colHeight - 10, state.LMF * pxPerMeter);
+      const bedTopY = colBottom - bedPxHeight;
+      const lmfTopY = colBottom - lmfPxHeight;
+
+      // 1. Freeboard background inside column
+      bedCtx.fillStyle = '#0f172a';
+      bedCtx.fillRect(colLeft, colTop, colWidth, colHeight);
+
+      // 2. Emulsion Phase Fill
+      const bedGrad = bedCtx.createLinearGradient(0, bedTopY, 0, colBottom);
+      if (res.regime === 'fixed') {
+        bedGrad.addColorStop(0, '#78350f');
+        bedGrad.addColorStop(1, '#451a03');
+      } else {
+        bedGrad.addColorStop(0, '#0f766e');
+        bedGrad.addColorStop(1, '#115e59');
+      }
+      bedCtx.fillStyle = bedGrad;
+      bedCtx.fillRect(colLeft, bedTopY, colWidth, bedPxHeight);
+
+      // 3. Solid Particles Agitation
+      bedCtx.fillStyle = res.regime === 'fixed' ? 'rgba(253, 224, 71, 0.35)' : 'rgba(204, 251, 241, 0.35)';
+      for (let i = 0; i < solidParticles.length; i++) {
+        const p = solidParticles[i];
+        if (state.animating && res.regime !== 'fixed') {
+          p.phase += dt * (2.5 + res.fb * 10);
+          p.ry -= dt * 0.08 * Math.sin(p.phase);
+          if (p.ry < 0) p.ry += 1;
+          if (p.ry > 1) p.ry -= 1;
+        }
+        const px = colLeft + 5 + p.rx * (colWidth - 10);
+        const py = bedTopY + 4 + p.ry * Math.max(4, bedPxHeight - 8);
+        bedCtx.beginPath();
+        bedCtx.arc(px, py, p.r, 0, Math.PI * 2);
+        bedCtx.fill();
+      }
+
+      // 4. Rising Gas Bubbles & Wall-Spanning Slugs above z_slug
+      if (res.regime !== 'fixed') {
+        const pxPerMeterWidth = colWidth / state.Dt;
+
+        for (let i = 0; i < bubbles.length; i++) {
+          const b = bubbles[i];
+          const zPhysical = b.zNorm * res.L;
+          const Db = calcDb(zPhysical, state.Vo, state.VoMF, state.N, state.g);
+          const ub = calcUb(Db, state.g);
+
+          if (state.animating) {
+            b.zNorm += (ub / Math.max(0.2, res.L)) * dt * 0.75;
+            b.wobblePhase += dt * 4.5;
+            if (b.zNorm > 1.0) {
+              b.zNorm = 0.0;
+              b.xNorm = 0.14 + Math.random() * 0.72;
+            }
+          }
+
+          const isSlugBubble = Db >= 0.60 * state.Dt;
+          const cy = colBottom - b.zNorm * bedPxHeight;
+
+          if (isSlugBubble) {
+            // Render wide bullet-shaped wall-spanning slug
+            const slugHalfW = colWidth * 0.44;
+            const slugHalfH = Math.min(26, Math.max(12, slugHalfW * 0.65));
+            const cx = colLeft + colWidth * 0.5;
+
+            if (cy + slugHalfH >= bedTopY - 2 && cy - slugHalfH <= colBottom) {
+              bedCtx.save();
+              bedCtx.beginPath();
+              bedCtx.roundRect(cx - slugHalfW, cy - slugHalfH, slugHalfW * 2, slugHalfH * 2, [slugHalfW, slugHalfW, 6, 6]);
+              bedCtx.fillStyle = 'rgba(251, 113, 133, 0.62)';
+              bedCtx.fill();
+              bedCtx.lineWidth = 1.6;
+              bedCtx.strokeStyle = 'rgba(254, 205, 211, 0.95)';
+              bedCtx.stroke();
+              bedCtx.restore();
+            }
+          } else {
+            // Render normal dispersed rising bubble
+            const rawRadiusPx = (Db * pxPerMeterWidth) * 0.5;
+            const radiusPx = Math.max(3.5, Math.min(colWidth * 0.28, rawRadiusPx));
+            const wobbleX = Math.sin(b.wobblePhase) * Math.min(6, colWidth * 0.04);
+            const cx = Math.max(
+              colLeft + radiusPx + 3,
+              Math.min(colRight - radiusPx - 3, colLeft + b.xNorm * colWidth + wobbleX)
+            );
+
+            if (cy + radiusPx >= bedTopY - 2 && cy - radiusPx <= colBottom) {
+              bedCtx.save();
+              bedCtx.beginPath();
+              bedCtx.ellipse(cx, cy, radiusPx, radiusPx * 0.84, 0, 0, Math.PI * 2);
+              bedCtx.fillStyle = 'rgba(186, 230, 253, 0.55)';
+              bedCtx.fill();
+              bedCtx.lineWidth = 1.2;
+              bedCtx.strokeStyle = 'rgba(224, 242, 254, 0.85)';
+              bedCtx.stroke();
+              bedCtx.restore();
+            }
+          }
+        }
+      }
+
+      // 5. Column Glass Walls
+      bedCtx.strokeStyle = res.regime === 'slugging' ? '#fb7185' : '#64748b';
+      bedCtx.lineWidth = 2.5;
+      bedCtx.strokeRect(colLeft, colTop, colWidth, colHeight);
+
+      // 6. Distributor Plate & Orifice Jets
+      bedCtx.fillStyle = '#334155';
+      bedCtx.fillRect(colLeft - 4, colBottom, colWidth + 8, 8);
+      const visualHoles = Math.min(18, Math.max(4, Math.round(Math.sqrt(state.N) / 3)));
+      bedCtx.fillStyle = '#38bdf8';
+      for (let h = 1; h <= visualHoles; h++) {
+        const hx = colLeft + (colWidth * h) / (visualHoles + 1);
+        bedCtx.fillRect(hx - 1.5, colBottom, 3, 8);
+      }
+
+      bedCtx.fillStyle = '#94a3b8';
+      bedCtx.font = '600 11px "JetBrains Mono", monospace';
+      bedCtx.textAlign = 'center';
+      bedCtx.fillText(`Gas Inlet V̄o = ${state.Vo.toFixed(3)} m/s`, W / 2, H - 12);
+
+      // 7. Reference Lines: L_MF, L, and z_slug Onset Line
+      bedCtx.save();
+      bedCtx.setLineDash([4, 4]);
+      bedCtx.strokeStyle = '#fbbf24';
+      bedCtx.lineWidth = 1.5;
+      bedCtx.beginPath();
+      bedCtx.moveTo(colLeft - 10, lmfTopY);
+      bedCtx.lineTo(colRight + 10, lmfTopY);
+      bedCtx.stroke();
+      bedCtx.restore();
+
+      bedCtx.fillStyle = '#fbbf24';
+      bedCtx.font = '600 10px "JetBrains Mono", monospace';
+      bedCtx.textAlign = 'right';
+      bedCtx.fillText(`LMF=${state.LMF.toFixed(2)}m`, colLeft - 13, lmfTopY + 3);
+
+      // Slugging Onset Line z_slug (Red Dashed Warning Line)
+      if (res.regime === 'slugging' && res.zSlug !== null) {
+        const slugPxHeight = Math.min(bedPxHeight, res.zSlug * pxPerMeter);
+        const slugY = colBottom - slugPxHeight;
+
+        bedCtx.save();
+        bedCtx.setLineDash([5, 3]);
+        bedCtx.strokeStyle = '#f43f5e';
+        bedCtx.lineWidth = 2;
+        bedCtx.beginPath();
+        bedCtx.moveTo(colLeft - 12, slugY);
+        bedCtx.lineTo(colRight + 12, slugY);
+        bedCtx.stroke();
+        bedCtx.restore();
+
+        bedCtx.fillStyle = '#fda4af';
+        bedCtx.font = '700 10px "JetBrains Mono", monospace';
+        bedCtx.textAlign = 'right';
+        bedCtx.fillText(`z_slug=${res.zSlug.toFixed(2)}m`, colLeft - 13, slugY - 3);
+      }
+
+      // Expanded Bed Height L emerald line
+      if (res.regime !== 'fixed') {
+        bedCtx.strokeStyle = '#34d399';
+        bedCtx.lineWidth = 2;
+        bedCtx.beginPath();
+        bedCtx.moveTo(colLeft - 8, bedTopY);
+        bedCtx.lineTo(colRight + 12, bedTopY);
+        bedCtx.stroke();
+
+        bedCtx.fillStyle = '#34d399';
+        bedCtx.textAlign = 'left';
+        bedCtx.fillText(`L=${res.L.toFixed(2)}m`, colRight + 15, bedTopY + 3);
+      }
+
+      bedCtx.fillStyle = '#94a3b8';
+      bedCtx.textAlign = 'center';
+      bedCtx.font = '500 10px "JetBrains Mono", monospace';
+      bedCtx.fillText(`Column Dt = ${state.Dt.toFixed(2)} m`, W / 2, 16);
+
+      requestAnimationFrame(renderBedFrame);
+    }
+
+    /**
+     * Clean Lightweight Chart Renderer
+     */
+    function renderLineChart(canvasId, seriesList, xLabel, yLabel, xMin, xMax, yMin, yMax) {
+      const canvas = document.getElementById(canvasId);
+      const { width: W, height: H } = resizeCanvasDPI(canvas);
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, W, H);
+
+      const pad = { top: 16, right: 16, bottom: 30, left: 44 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+
+      if (plotW <= 10 || plotH <= 10) return;
+
+      const xRange = Math.max(1e-6, xMax - xMin);
+      const yRange = Math.max(1e-6, yMax - yMin);
+
+      const toX = (val) => pad.left + ((val - xMin) / xRange) * plotW;
+      const toY = (val) => pad.top + plotH - ((val - yMin) / yRange) * plotH;
+
+      // Grid lines & Y-axis ticks
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.fillStyle = '#64748b';
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'right';
+
+      const yTicks = 4;
+      for (let i = 0; i <= yTicks; i++) {
+        const yVal = yMin + (yRange * i) / yTicks;
+        const py = toY(yVal);
+        ctx.beginPath();
+        ctx.moveTo(pad.left, py);
+        ctx.lineTo(pad.left + plotW, py);
+        ctx.stroke();
+        ctx.fillText(yVal.toFixed(2), pad.left - 6, py + 3);
+      }
+
+      // X-axis ticks
+      ctx.textAlign = 'center';
+      const xTicks = 4;
+      for (let i = 0; i <= xTicks; i++) {
+        const xVal = xMin + (xRange * i) / xTicks;
+        const px = toX(xVal);
+        ctx.fillText(xVal.toFixed(2), px, pad.top + plotH + 14);
+      }
+
+      // Axis labels
+      ctx.fillStyle = '#475569';
+      ctx.font = '600 10px "Inter", sans-serif';
+      ctx.fillText(xLabel, pad.left + plotW / 2, H - 3);
+
+      // Draw each data series
+      seriesList.forEach((s) => {
+        if (!s.points || s.points.length === 0) return;
+        ctx.save();
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = s.width || 2.2;
+        if (s.dashed) ctx.setLineDash([5, 4]);
+
+        ctx.beginPath();
+        s.points.forEach((pt, idx) => {
+          const px = toX(pt.x);
+          const py = toY(pt.y);
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+
+        // Optional threshold label on line
+        if (s.label) {
+          ctx.setLineDash([]);
+          ctx.fillStyle = s.color;
+          ctx.font = '700 10px "JetBrains Mono", monospace';
+          ctx.textAlign = 'left';
+          const firstPt = s.points[0];
+          ctx.fillText(s.label, toX(firstPt.x) + 4, Math.max(pad.top + 10, toY(firstPt.y) - 4));
+        }
+
+        if (s.marker) {
+          ctx.setLineDash([]);
+          ctx.fillStyle = s.color;
+          ctx.beginPath();
+          ctx.arc(toX(s.marker.x), toY(s.marker.y), 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+        ctx.restore();
+      });
+    }
+
+    function drawAllCharts() {
+      const res = state.results;
+      if (!res) return;
+
+      // Chart 1: D_b(z) vs z with Slugging Threshold (0.6 Dt)
+      const dbPoints = res.profile.map((p) => ({ x: p.z, y: p.Db }));
+      const slugThreshold = 0.6 * state.Dt;
+      const maxDbY = Math.max(0.1, res.DbTop * 1.15, slugThreshold * 1.15);
+
+      renderLineChart(
+        'chart-Db',
+        [
+          {
+            points: [{ x: 0, y: slugThreshold }, { x: res.L, y: slugThreshold }],
+            color: '#e11d48',
+            width: 1.6,
+            dashed: true,
+            label: `Slugging Threshold (0.6 Dt = ${slugThreshold.toFixed(2)}m)`
+          },
+          {
+            points: dbPoints,
+            color: res.regime === 'slugging' ? '#e11d48' : '#0d9488',
+            width: 2.5,
+            marker: dbPoints[dbPoints.length - 1]
+          }
+        ],
+        'Axial Height z (m)',
+        'Db (m)',
+        0,
+        Math.max(0.1, res.L),
+        0,
+        maxDbY
+      );
+
+      // Chart 2: u_b(z) vs z
+      const ubPoints = res.profile.map((p) => ({ x: p.z, y: p.ub }));
+      const maxUbY = Math.max(0.2, res.ubTop * 1.15);
+
+      renderLineChart(
+        'chart-ub',
+        [
+          {
+            points: ubPoints,
+            color: '#0284c7',
+            width: 2.5,
+            marker: ubPoints[ubPoints.length - 1]
+          }
+        ],
+        'Axial Height z (m)',
+        'ub (m/s)',
+        0,
+        Math.max(0.1, res.L),
+        0,
+        maxUbY
+      );
+
+      // Chart 3: Sweep V_o from V_oMF to max(0.8, V_o * 1.3) -> L/L_MF & f_b
+      const vStart = state.VoMF;
+      const vEnd = Math.max(state.VoMF + 0.30, state.Vo * 1.35);
+      const ratioPoints = [];
+      const fbPoints = [];
+      const steps = 28;
+
+      for (let i = 0; i <= steps; i++) {
+        const vTest = vStart + ((vEnd - vStart) * i) / steps;
+        const sim = computeFluidization({ ...state, Vo: vTest });
+        ratioPoints.push({ x: vTest, y: sim.ratio });
+        fbPoints.push({ x: vTest, y: sim.fb });
+      }
+
+      const maxSweepY = Math.max(1.5, ...ratioPoints.map((p) => p.y)) * 1.08;
+
+      renderLineChart(
+        'chart-sweep',
+        [
+          {
+            points: ratioPoints,
+            color: '#4f46e5',
+            width: 2.3,
+            marker: { x: state.Vo, y: res.ratio }
+          },
+          {
+            points: fbPoints,
+            color: '#0d9488',
+            width: 2.3,
+            marker: { x: state.Vo, y: res.fb }
+          }
+        ],
+        'Superficial Velocity V̄o (m/s) — Indigo: L/LMF | Teal: fb',
+        'Value',
+        vStart,
+        vEnd,
+        0,
+        maxSweepY
+      );
+    }
+
+    /**
+     * Bind Dual Inputs (Slider <-> Numeric Box) with Smooth Progress Fill
+     */
+    function bindInputPair(key, rangeId, numId, minVal, maxVal) {
+      const rangeEl = document.getElementById(rangeId);
+      const numEl = document.getElementById(numId);
+      updateSliderFill(rangeEl);
+
+      rangeEl.addEventListener('input', () => {
+        const val = parseFloat(rangeEl.value);
+        if (!isNaN(val)) {
+          state[key] = val;
+          numEl.value = val;
+          updateSliderFill(rangeEl);
+          updateSimulation();
+        }
+      });
+
+      numEl.addEventListener('input', () => {
+        let val = parseFloat(numEl.value);
+        if (isNaN(val)) return;
+        val = Math.max(minVal, Math.min(maxVal, val));
+        state[key] = val;
+        if (val >= parseFloat(rangeEl.min) && val <= parseFloat(rangeEl.max)) {
+          rangeEl.value = val;
+          updateSliderFill(rangeEl);
+        }
+        updateSimulation();
+      });
+    }
+
+    function bindSingleInput(key, numId, minVal, maxVal) {
+      const numEl = document.getElementById(numId);
+      numEl.addEventListener('input', () => {
+        let val = parseFloat(numEl.value);
+        if (isNaN(val)) return;
+        val = Math.max(minVal, Math.min(maxVal, val));
+        state[key] = val;
+        updateSimulation();
+      });
+    }
+
+    function applyPreset(name) {
+      const p = presets[name];
+      if (!p) return;
+      Object.assign(state, p);
+
+      const pairs = [
+        ['range-Vo', 'num-Vo', p.Vo],
+        ['range-VoMF', 'num-VoMF', p.VoMF],
+        ['range-LMF', 'num-LMF', p.LMF],
+        ['range-N', 'num-N', p.N],
+        ['range-Dt', 'num-Dt', p.Dt]
+      ];
+      pairs.forEach(([rId, nId, val]) => {
+        const rEl = document.getElementById(rId);
+        const nEl = document.getElementById(nId);
+        rEl.value = val;
+        nEl.value = val;
+        updateSliderFill(rEl);
+      });
+
+      document.getElementById('num-g').value = p.g;
+      updateSimulation();
+    }
+
+    function toggleAnimation() {
+      state.animating = !state.animating;
+      const btn = document.getElementById('btn-toggle-anim');
+      btn.textContent = state.animating ? 'Pause' : 'Resume';
+    }
+
+    /**
+     * Export Axial Profile Table as CSV
+     */
+    function exportCSV() {
+      if (!state.results) return;
+      const rows = [
+        ['Axial_Height_z_m', 'Bubble_Diameter_Db_m', 'Bubble_Rise_Velocity_ub_m_s', 'Vo_m_s', 'VoMF_m_s', 'LMF_m', 'L_expanded_m', 'Bubble_Fraction_fb', 'Regime']
+      ];
+      state.results.profile.forEach((pt) => {
+        rows.push([
+          pt.z.toFixed(4),
+          pt.Db.toFixed(5),
+          pt.ub.toFixed(5),
+          state.Vo,
+          state.VoMF,
+          state.LMF,
+          state.results.L.toFixed(4),
+          state.results.fb.toFixed(4),
+          state.results.regime
+        ]);
+      });
+      const csvContent = 'data:text/csv;charset=utf-8,' + rows.map((r) => r.join(',')).join('\n');
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement('a');
+      link.setAttribute('href', encodedUri);
+      link.setAttribute('download', `fluidization_profile_Vo_${state.Vo}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    /**
+     * Boot Application on Window Load
+     */
+    window.addEventListener('load', () => {
+      if (typeof renderMathInElement === 'function') {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false }
+          ],
+          throwOnError: false
+        });
+      }
+
+      bindInputPair('Vo', 'range-Vo', 'num-Vo', 0.005, 1.50);
+      bindInputPair('VoMF', 'range-VoMF', 'num-VoMF', 0.001, 0.80);
+      bindInputPair('LMF', 'range-LMF', 'num-LMF', 0.10, 10.0);
+      bindInputPair('N', 'range-N', 'num-N', 10, 20000);
+      bindInputPair('Dt', 'range-Dt', 'num-Dt', 0.05, 5.0);
+      bindSingleInput('g', 'num-g', 0.1, 50);
+
+      initVisualParticles();
+      updateSimulation();
+      requestAnimationFrame(renderBedFrame);
+    });
+
+    window.addEventListener('resize', () => {
+      scheduleChartRender();
+    });
+  </script>
+</body>
+</html>
