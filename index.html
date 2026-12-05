@@ -329,7 +329,7 @@
           </div>
         </div>
 
-        <!-- Parameter 5: Column Diameter D_t (Now with Smooth Slider + Number Input) -->
+        <!-- Parameter 5: Column Diameter D_t -->
         <div class="space-y-1.5 pt-2 border-t border-slate-100">
           <div class="flex items-center justify-between gap-2">
             <label for="num-Dt" class="text-xs font-semibold text-slate-700">
@@ -617,6 +617,104 @@
       </div>
     </section>
 
+    <!-- Particulate (Smooth) vs. Bubbling Fluidization Comparison Section -->
+    <section class="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-sm space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Particulate (Smooth) vs. Bubbling Fluidization</h2>
+          <p class="text-xs text-slate-500">Regime comparison and uniform bed expansion (Lewis Correlation) vs. two-phase bubbling model</p>
+        </div>
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 self-start sm:self-auto">
+          ChE 303 • Regime Comparison
+        </span>
+      </div>
+
+      <!-- Comparison Table -->
+      <div class="overflow-x-auto border border-slate-200 rounded-xl">
+        <table class="min-w-full divide-y divide-slate-200 text-xs">
+          <thead class="bg-slate-100 text-slate-700 font-semibold">
+            <tr>
+              <th class="px-4 py-2.5 text-left">Characteristic</th>
+              <th class="px-4 py-2.5 text-left text-indigo-800">Particulate (Smooth) Fluidization</th>
+              <th class="px-4 py-2.5 text-left text-brand-800">Bubbling (Aggregative) Fluidization</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 bg-white text-slate-600">
+            <tr>
+              <td class="px-4 py-2.5 font-semibold text-slate-800">Fluidizing Medium</td>
+              <td class="px-4 py-2.5">Mainly <span class="font-semibold text-indigo-700">Liquid</span> (e.g., water)</td>
+              <td class="px-4 py-2.5">Mainly <span class="font-semibold text-brand-700">Gas</span> (e.g., air)</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2.5 font-semibold text-slate-800">Density Difference $(\rho_p - \rho)$ &amp; Size $D_p$</td>
+              <td class="px-4 py-2.5">Small $(\rho_p - \rho)$, fine/small particles $D_p$</td>
+              <td class="px-4 py-2.5">Large $(\rho_p - \rho)$, larger particles $D_p$</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2.5 font-semibold text-slate-800">Bed Expansion Behavior</td>
+              <td class="px-4 py-2.5">Smooth, uniform expansion; voidage $\epsilon$ increases evenly with $\bar{V}_o$; no bubbles or slugging</td>
+              <td class="px-4 py-2.5">Two-phase flow (dense emulsion at $\bar{V}_{oMF}$ + rising gas bubbles); prone to slugging if $D_b \ge 0.6 D_t$</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2.5 font-semibold text-slate-800">Governing Expansion Relation</td>
+              <td class="px-4 py-2.5">
+                $$\frac{\bar{V}_o}{\bar{V}_{oMF}} = \left(\frac{\epsilon}{\epsilon_{MF}}\right)^m, \quad \frac{L}{L_{MF}} = \frac{1 - \epsilon_{MF}}{1 - \epsilon}$$
+              </td>
+              <td class="px-4 py-2.5">
+                $$\frac{L}{L_{MF}} = \frac{\bar{u}_{b,\text{avg}} - \bar{V}_{oMF}}{\bar{u}_{b,\text{avg}} - \bar{V}_o}, \quad f_b = 1 - \frac{L_{MF}}{L}$$
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Interactive Side-by-Side Expansion Comparison -->
+      <div class="bg-slate-50 rounded-xl border border-slate-200/80 p-4 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">Interactive Expansion Comparison (At Current $\bar{V}_o$ &amp; $\bar{V}_{oMF}$)</h3>
+            <p class="text-[11px] text-slate-500">Compares uniform liquid-like expansion (Lewis correlation, $m \in [2.5, 4.5]$) with the active bubbling bed above</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
+          <!-- Input: Voidage at MF -->
+          <div class="bg-white p-3 rounded-xl border border-slate-200 space-y-1">
+            <label for="part-epsMF" class="text-xs font-semibold text-slate-700 flex justify-between">
+              <span>Min. Voidage ($\epsilon_{MF}$)</span>
+              <span id="part-epsMF-val" class="font-mono text-indigo-700">0.40</span>
+            </label>
+            <input id="part-epsMF" type="range" min="0.30" max="0.60" step="0.01" value="0.40" class="w-full" />
+            <div class="text-[10px] text-slate-400 font-mono">Typical: 0.38 – 0.45</div>
+          </div>
+
+          <!-- Input: Lewis Exponent m -->
+          <div class="bg-white p-3 rounded-xl border border-slate-200 space-y-1">
+            <label for="part-m" class="text-xs font-semibold text-slate-700 flex justify-between">
+              <span>Lewis Exponent ($m$)</span>
+              <span id="part-m-val" class="font-mono text-indigo-700">3.90</span>
+            </label>
+            <input id="part-m" type="range" min="2.50" max="4.50" step="0.05" value="3.90" class="w-full" />
+            <div class="text-[10px] text-slate-400 font-mono">Fig. 7.15: 4.5 (low Re) → 2.5 (high Re)</div>
+          </div>
+
+          <!-- Output: Particulate Expansion -->
+          <div class="bg-indigo-50/70 p-3.5 rounded-xl border border-indigo-200">
+            <div class="text-[11px] font-semibold text-indigo-800">Particulate Expansion ($L/L_{MF}$)</div>
+            <div id="part-ratio-out" class="mt-1 text-lg font-bold font-mono text-indigo-950">1.000</div>
+            <div id="part-eps-out" class="mt-0.5 text-[11px] font-mono text-indigo-700">Expanded Voidage $\epsilon$: 0.400</div>
+          </div>
+
+          <!-- Output: Bubbling Expansion (Synced from Main Simulator) -->
+          <div class="bg-brand-50/70 p-3.5 rounded-xl border border-brand-200">
+            <div class="text-[11px] font-semibold text-brand-800">Bubbling Expansion ($L/L_{MF}$)</div>
+            <div id="bub-ratio-compare" class="mt-1 text-lg font-bold font-mono text-brand-950">1.224</div>
+            <div id="bub-fb-compare" class="mt-0.5 text-[11px] font-mono text-brand-700">Bubble Fraction $f_b$: 18.3%</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
   </main>
 
   <!-- Footer -->
@@ -762,10 +860,6 @@
         profile.push({ z, Db, ub });
       }
 
-      // Classify Regime:
-      // 'slugging': DbTop >= 0.60 * Dt
-      // 'warning':  0.50 * Dt <= DbTop < 0.60 * Dt
-      // 'bubbling': DbTop < 0.50 * Dt
       let regime = 'bubbling';
       let zSlug = null;
       if (slugRatio >= 0.60) {
@@ -815,7 +909,6 @@
         const currPct = (res.slugRatio * 100).toFixed(1);
         const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-        // Check if an undesirable state was resolved into Stable Bubbling
         if ((prev === 'slugging' || prev === 'warning' || prev === 'fixed') && curr === 'bubbling') {
           if (prev === 'fixed') {
             state.resolutionMessage = {
@@ -829,11 +922,9 @@
             };
           }
         } else if (curr === 'slugging' || curr === 'fixed') {
-          // Clear previous resolution banner when entering an undesirable state
           state.resolutionMessage = null;
         }
 
-        // Log transition entry
         state.transitionHistory.unshift({
           time: nowStr,
           from: regimeDisplayName(prev),
@@ -1049,7 +1140,6 @@
         tip.innerHTML = `Raise <span class="font-mono text-white">V̄<sub>o</sub></span> above <span class="font-mono text-white">${state.VoMF.toFixed(3)} m/s</span> to suspend the solid particles and enter the bubbling fluidization regime.`;
 
       } else {
-        // STABLE BUBBLING (Safe / Optimal)
         banner.className = 'rounded-2xl border-2 border-emerald-200 bg-white shadow-sm overflow-hidden transition-all duration-200';
         statusPill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300';
         statusDot.className = 'w-2 h-2 rounded-full bg-emerald-600';
@@ -1066,7 +1156,6 @@
         tip.innerHTML = `Higher distributor hole density <span class="font-mono text-white">N = ${state.N} m⁻²</span> yields finer initial bubbles, boosting gas-solid contact efficiency across the <span class="font-mono text-white">${res.L.toFixed(2)} m</span> expanded bed.`;
       }
 
-      // Show or Hide Resolution Confirmation Callout
       if (state.resolutionMessage && res.regime === 'bubbling') {
         resCallout.classList.remove('hidden');
         resTitle.textContent = state.resolutionMessage.title;
@@ -1080,7 +1169,7 @@
     }
 
     /**
-     * Live 2D Fluidized Bed Canvas Animation (Includes Slugging Onset Line & Wall-Spanning Slugs)
+     * Live 2D Fluidized Bed Canvas Animation
      */
     const bedCanvas = document.getElementById('bed-canvas');
     const bedCtx = bedCanvas.getContext('2d');
@@ -1223,7 +1312,6 @@
           const cy = colBottom - b.zNorm * bedPxHeight;
 
           if (isSlugBubble) {
-            // Render wide bullet-shaped wall-spanning slug
             const slugHalfW = colWidth * 0.44;
             const slugHalfH = Math.min(26, Math.max(12, slugHalfW * 0.65));
             const cx = colLeft + colWidth * 0.5;
@@ -1240,7 +1328,6 @@
               bedCtx.restore();
             }
           } else {
-            // Render normal dispersed rising bubble
             const rawRadiusPx = (Db * pxPerMeterWidth) * 0.5;
             const radiusPx = Math.max(3.5, Math.min(colWidth * 0.28, rawRadiusPx));
             const wobbleX = Math.sin(b.wobblePhase) * Math.min(6, colWidth * 0.04);
@@ -1300,7 +1387,6 @@
       bedCtx.textAlign = 'right';
       bedCtx.fillText(`LMF=${state.LMF.toFixed(2)}m`, colLeft - 13, lmfTopY + 3);
 
-      // Slugging Onset Line z_slug (Red Dashed Warning Line)
       if (res.regime === 'slugging' && res.zSlug !== null) {
         const slugPxHeight = Math.min(bedPxHeight, res.zSlug * pxPerMeter);
         const slugY = colBottom - slugPxHeight;
@@ -1321,7 +1407,6 @@
         bedCtx.fillText(`z_slug=${res.zSlug.toFixed(2)}m`, colLeft - 13, slugY - 3);
       }
 
-      // Expanded Bed Height L emerald line
       if (res.regime !== 'fixed') {
         bedCtx.strokeStyle = '#34d399';
         bedCtx.lineWidth = 2;
@@ -1364,7 +1449,6 @@
       const toX = (val) => pad.left + ((val - xMin) / xRange) * plotW;
       const toY = (val) => pad.top + plotH - ((val - yMin) / yRange) * plotH;
 
-      // Grid lines & Y-axis ticks
       ctx.strokeStyle = '#e2e8f0';
       ctx.lineWidth = 1;
       ctx.fillStyle = '#64748b';
@@ -1382,7 +1466,6 @@
         ctx.fillText(yVal.toFixed(2), pad.left - 6, py + 3);
       }
 
-      // X-axis ticks
       ctx.textAlign = 'center';
       const xTicks = 4;
       for (let i = 0; i <= xTicks; i++) {
@@ -1391,12 +1474,10 @@
         ctx.fillText(xVal.toFixed(2), px, pad.top + plotH + 14);
       }
 
-      // Axis labels
       ctx.fillStyle = '#475569';
       ctx.font = '600 10px "Inter", sans-serif';
       ctx.fillText(xLabel, pad.left + plotW / 2, H - 3);
 
-      // Draw each data series
       seriesList.forEach((s) => {
         if (!s.points || s.points.length === 0) return;
         ctx.save();
@@ -1413,7 +1494,6 @@
         });
         ctx.stroke();
 
-        // Optional threshold label on line
         if (s.label) {
           ctx.setLineDash([]);
           ctx.fillStyle = s.color;
@@ -1441,7 +1521,6 @@
       const res = state.results;
       if (!res) return;
 
-      // Chart 1: D_b(z) vs z with Slugging Threshold (0.6 Dt)
       const dbPoints = res.profile.map((p) => ({ x: p.z, y: p.Db }));
       const slugThreshold = 0.6 * state.Dt;
       const maxDbY = Math.max(0.1, res.DbTop * 1.15, slugThreshold * 1.15);
@@ -1471,7 +1550,6 @@
         maxDbY
       );
 
-      // Chart 2: u_b(z) vs z
       const ubPoints = res.profile.map((p) => ({ x: p.z, y: p.ub }));
       const maxUbY = Math.max(0.2, res.ubTop * 1.15);
 
@@ -1493,7 +1571,6 @@
         maxUbY
       );
 
-      // Chart 3: Sweep V_o from V_oMF to max(0.8, V_o * 1.3) -> L/L_MF & f_b
       const vStart = state.VoMF;
       const vEnd = Math.max(state.VoMF + 0.30, state.Vo * 1.35);
       const ratioPoints = [];
@@ -1638,6 +1715,41 @@
     }
 
     /**
+     * Isolated Particulate vs. Bubbling Comparison Logic
+     */
+    function updateParticulateComparison() {
+      const epsEl = document.getElementById('part-epsMF');
+      const mEl = document.getElementById('part-m');
+      if (!epsEl || !mEl || !state.results) return;
+
+      const epsMF = parseFloat(epsEl.value);
+      const m = parseFloat(mEl.value);
+      document.getElementById('part-epsMF-val').textContent = epsMF.toFixed(2);
+      document.getElementById('part-m-val').textContent = m.toFixed(2);
+      updateSliderFill(epsEl);
+      updateSliderFill(mEl);
+
+      let epsExpanded = epsMF;
+      let partRatio = 1.0;
+
+      if (state.Vo > state.VoMF) {
+        epsExpanded = Math.min(0.95, epsMF * Math.pow(state.Vo / state.VoMF, 1 / m));
+        partRatio = (1 - epsMF) / (1 - epsExpanded);
+      }
+
+      document.getElementById('part-ratio-out').textContent = partRatio.toFixed(3);
+      document.getElementById('part-eps-out').textContent = `Expanded Voidage ε: ${epsExpanded.toFixed(3)}`;
+      document.getElementById('bub-ratio-compare').textContent = state.results.ratio.toFixed(3);
+      document.getElementById('bub-fb-compare').textContent = `Bubble Fraction fb: ${(state.results.fb * 100).toFixed(1)}%`;
+    }
+
+    const _origUpdateSimulation = updateSimulation;
+    updateSimulation = function () {
+      _origUpdateSimulation();
+      updateParticulateComparison();
+    };
+
+    /**
      * Boot Application on Window Load
      */
     window.addEventListener('load', () => {
@@ -1657,6 +1769,13 @@
       bindInputPair('N', 'range-N', 'num-N', 10, 20000);
       bindInputPair('Dt', 'range-Dt', 'num-Dt', 0.05, 5.0);
       bindSingleInput('g', 'num-g', 0.1, 50);
+
+      const epsEl = document.getElementById('part-epsMF');
+      const mEl = document.getElementById('part-m');
+      if (epsEl && mEl) {
+        epsEl.addEventListener('input', updateParticulateComparison);
+        mEl.addEventListener('input', updateParticulateComparison);
+      }
 
       initVisualParticles();
       updateSimulation();
